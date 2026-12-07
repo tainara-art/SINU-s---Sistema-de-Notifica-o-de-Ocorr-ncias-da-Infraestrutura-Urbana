@@ -1,6 +1,9 @@
 from django.db import transaction
+from Ocorrencias.notificacoes.eventos import publicar
 
 from Ocorrencias.models import HistoricoStatus, RegistroProtocolo
+from Secretaria.models import Secretaria
+from .gestao import prazo, prioridade_inicial
 from .protocolo_service import ProtocoloService
 
 
@@ -11,13 +14,22 @@ class CadastroOcorrenciaService:
     """
 
     @staticmethod
+    def secretaria_responsavel(prefeitura, categoria):
+        responsaveis = [
+            secretaria for secretaria in Secretaria.objects.filter(prefeitura=prefeitura)
+            if categoria in secretaria.categorias_atendidas
+        ]
+        # Sem responsável (ou configuração ambígua): triagem pela prefeitura.
+        return responsaveis[0] if len(responsaveis) == 1 else None
+
+    @staticmethod
     @transaction.atomic
     def registrar(ocorrencia):
         if not ocorrencia.pk:
             raise ValueError("A ocorrência ainda não foi salva.")
 
         # Evita cadastrar duas vezes o histórico inicial.
-        if ocorrencia.protocolo:
+        if ocorrencia.protocolo or ocorrencia.historico.exists():
             raise ValueError("A ocorrência já possui protocolo.")
 
         responsavel = (
@@ -25,10 +37,16 @@ class CadastroOcorrenciaService:
         )
 
         # 1. Gera o protocolo inicial.
-        ProtocoloService.registrar_criacao(
-            ocorrencia,
-            responsavel=responsavel
-        )
+        if ocorrencia.anonima:
+            if ocorrencia.usuario_id:
+                ocorrencia.usuario = None
+                ocorrencia.save(update_fields=['usuario'])
+        else:
+            ProtocoloService.registrar_criacao(ocorrencia, responsavel=responsavel)
+
+        ocorrencia.prioridade = prioridade_inicial(ocorrencia.categoria)
+        ocorrencia.prazo_atendimento = prazo(ocorrencia, ocorrencia.prioridade)
+        ocorrencia.save(update_fields=['prioridade', 'prazo_atendimento'])
 
         # 2. Registra a abertura no histórico existente.
         HistoricoStatus.objects.create(
@@ -52,4 +70,6 @@ class CadastroOcorrenciaService:
                 )
             )
 
+        publicar(ocorrencia, 'Ocorrência registrada.' if ocorrencia.anonima else 'Ocorrência registrada e protocolo gerado.',
+                 instituicoes=(ocorrencia.secretaria or ocorrencia.prefeitura,))
         return ocorrencia

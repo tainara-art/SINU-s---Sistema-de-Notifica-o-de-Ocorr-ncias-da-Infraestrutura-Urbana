@@ -3,17 +3,18 @@ from datetime import timedelta
 
 from django.http import JsonResponse
 from rest_framework import generics, status
-from rest_framework.permissions import IsAuthenticatedOrReadOnly, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.utils import timezone
-from .models import Ocorrencia, HistoricoStatus
+from .models import Ocorrencia
+from .escopo import ocorrencias_institucionais
 from .serializers import OcorrenciaSerializer
-from Secretaria.models import Secretaria
+from .services.protocolo_service import ProtocoloService
 
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from google.genai import errors as genai_errors
+from django.core.exceptions import ValidationError
+from Fotos.validators import validate_image_file
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
 from Ocorrencias.services.preenchimento_automatico_facade import (
     PreenchimentoAutomaticoFacade
@@ -42,7 +43,7 @@ def buscar_ocorrencia_duplicada(dados, janela_segundos=10):
     latitude = dados.get('latitude')
     longitude = dados.get('longitude')
 
-    if not all([descricao, categoria, prefeitura, latitude, longitude]):
+    if not descricao or not categoria or not prefeitura or latitude is None or longitude is None:
         return None
 
     anonima_raw = dados.get('anonima')
@@ -65,23 +66,59 @@ def buscar_ocorrencia_duplicada(dados, janela_segundos=10):
 
     usuario = dados.get('usuario')
     if anonima or usuario is None:
-        qs = qs.filter(usuario__isnull=True)
-    else:
-        qs = qs.filter(usuario=usuario)
+        return None
+    qs = qs.filter(usuario=usuario)
 
     return qs.order_by('-date_created').first()
 
 
+from .serializers import OcorrenciaConsultaSerializer
+
+
+
+def _ocorrencias_autorizadas_api(usuario):
+    """Escopo do endpoint de consulta; nunca aceitar perfil a partir do request."""
+    qs = Ocorrencia.objects.all()
+    if not usuario.is_authenticated or not usuario.is_active:
+        return qs.none()
+
+    if usuario.is_staff or usuario.is_superuser:
+        return qs
+    if hasattr(usuario, 'prefeitura') or hasattr(usuario, 'secretaria_vinculada'):
+        return ocorrencias_institucionais(usuario)
+    return qs.filter(usuario=usuario, anonima=False)
+
 class OcorrenciaCreateList(generics.ListCreateAPIView):
+    def get_queryset(self):
+        return _ocorrencias_autorizadas_api(self.request.user).select_related(
+            'prefeitura', 'secretaria', 'usuario'
+        ).prefetch_related('fotos_da_ocorrencia')
+
+    def get_serializer_class(self):
+        if self.request.method == 'GET':
+            return OcorrenciaConsultaSerializer
+        return OcorrenciaSerializer
+
     queryset = Ocorrencia.objects.all().select_related(
         'prefeitura', 'secretaria', 'usuario'
     ).prefetch_related('fotos_da_ocorrencia')
     serializer_class   = OcorrenciaSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticated]
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+        if 'usuario' in request.data:
+            return Response(
+                {'usuario': ['Este campo e definido pelo servidor.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if 'status' in request.data and str(request.data.get('status')) != 'AB':
+            return Response(
+                {'status': ['O status inicial deve ser Aberta (AB).']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         dados = dict(serializer.validated_data)
         if not dados.get('anonima') and request.user.is_authenticated and not dados.get('usuario'):
@@ -114,18 +151,21 @@ class OcorrenciaCreateList(generics.ListCreateAPIView):
             serializer.save()
 
 
-class OcorrenciaRetrieveUpdateDestroy(generics.RetrieveUpdateDestroyAPIView):
-    queryset           = Ocorrencia.objects.all()
-    serializer_class   = OcorrenciaSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+class OcorrenciaRetrieveUpdateDestroy(generics.RetrieveAPIView):
+    """Consulta restrita; alteracoes devem passar pelos servicos de negocio."""
+    serializer_class = OcorrenciaConsultaSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return _ocorrencias_autorizadas_api(self.request.user)
 
 
 class OcorrenciasGeoJSONView(APIView):
     """GeoJSON para o mapa Leaflet — suporta filtros via query params."""
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        qs = Ocorrencia.objects.select_related('prefeitura', 'secretaria')
+        qs = _ocorrencias_autorizadas_api(request.user).select_related('prefeitura', 'secretaria')
 
         categoria  = request.GET.get('categoria')
         status_val = request.GET.get('status')
@@ -134,8 +174,11 @@ class OcorrenciasGeoJSONView(APIView):
 
         if categoria:  qs = qs.filter(categoria=categoria)
         if status_val: qs = qs.filter(status=status_val)
-        if prefeitura: qs = qs.filter(prefeitura_id=prefeitura)
-        if secretaria: qs = qs.filter(secretaria_id=secretaria)
+        for campo, valor in [('prefeitura_id', prefeitura), ('secretaria_id', secretaria)]:
+            if valor:
+                if not valor.isascii() or not valor.isdecimal() or len(valor) > 18:
+                    return Response({'erro': 'Filtro institucional inválido.'}, status=400)
+                qs = qs.filter(**{campo: valor})
 
         features = []
         for oc in qs:
@@ -176,122 +219,48 @@ class RegistrarOcorrenciaMapaView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        try:
-            lat = float(request.data.get('latitude'))
-            lng = float(request.data.get('longitude'))
-        except (TypeError, ValueError):
-            return Response(
-                {'erro': 'Coordenadas inválidas.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        if not (-33.8 <= lat <= 5.3 and -73.9 <= lng <= -28.8):
-            return Response(
-                {'erro': 'Coordenadas fora do território brasileiro.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        categoria     = request.data.get('categoria')
-        prefeitura_id = request.data.get('prefeitura')
-
-        # RF03.2 / RN02 — encaminhamento automático para secretaria
-        secretaria_id = None
-        try:
-            sec = Secretaria.objects.get(
-                prefeitura_id=prefeitura_id,
-                categoria=categoria
-            )
-            secretaria_id = sec.id
-        except Secretaria.DoesNotExist:
-            pass
-
-        # RN01 — ocorrência anônima não vincula usuário
-        usuario_id = None
-        if not request.data.get('anonima'):
-            usuario_id = request.user.id
-
-        dados_ocorrencia = {
-            **request.data,
-            'latitude':   lat,
-            'longitude':  lng,
-            'usuario':    request.user if usuario_id else None,
-            'secretaria': secretaria_id,
-            'status':     'AB',
-        }
-
-        duplicada = buscar_ocorrencia_duplicada(dados_ocorrencia)
+        serializer = OcorrenciaSerializer(data=request.data, context={"request": request})
+        if not serializer.is_valid():
+            return Response({'ok': False, 'erros': serializer.errors}, status=400)
+        dados = serializer.validated_data
+        if not (-33.8 <= dados['latitude'] <= 5.3 and -73.9 <= dados['longitude'] <= -28.8):
+            return Response({'erro': 'Coordenadas fora do território brasileiro.'}, status=400)
+        usuario = None if dados.get('anonima') else request.user
+        duplicada = buscar_ocorrencia_duplicada({**dados, 'usuario': usuario})
         if duplicada:
-            return Response(
-                {
-                    'ok': True,
-                    'duplicada': True,
-                    'id': duplicada.id,
-                    'mensagem': 'Ocorrência já registrada. A duplicidade foi evitada.',
-                },
-                status=status.HTTP_200_OK,
-            )
+            return Response({
+                'ok': True, 'duplicada': True, 'id': duplicada.id,
+                'mensagem': 'Ocorrência já registrada. A duplicidade foi evitada.',
+            })
+        oc = serializer.save(usuario=usuario)
+        return Response({
+            'ok': True, 'id': oc.id, 'protocolo': oc.protocolo,
+            'chave_consulta': ProtocoloService.chave_consulta(oc.protocolo),
+        }, status=201)
 
-        serializer = OcorrenciaSerializer(data={
-            **request.data,
-            'latitude':   lat,
-            'longitude':  lng,
-            'usuario':    usuario_id,
-            'secretaria': secretaria_id,
-            'status':     'AB',
-        })
 
-        if serializer.is_valid():
-            oc = serializer.save()
-            # RF21 / RN05 — primeiro registro no histórico
-            HistoricoStatus.objects.create(
-                ocorrencia=oc,
-                status_anterior='',
-                status_novo='AB',
-                observacao='Ocorrência registrada.',
-                responsavel=request.user,
-            )
-            return Response(
-                {'ok': True, 'id': oc.id},
-                status=status.HTTP_201_CREATED
-            )
+class PreenchimentoAnonThrottle(AnonRateThrottle):
+    rate = '10/min'
+    scope = 'preenchimento_anonimo'
 
-        return Response(
-            {'ok': False, 'erros': serializer.errors},
-            status=status.HTTP_400_BAD_REQUEST
-        )
+
+class PreenchimentoUserThrottle(UserRateThrottle):
+    rate = '20/min'
+    scope = 'preenchimento_usuario'
+
+
 class PreenchimentoAutomaticoView(APIView):
-    """
-    Analisa uma foto antes do cadastro da ocorrência.
-    """
+    """Extrai a localização e, quando solicitado, sugere campos para o cadastro."""
+    throttle_classes = [PreenchimentoAnonThrottle, PreenchimentoUserThrottle]
 
     def post(self, request):
         arquivo = request.FILES.get("foto")
-
         if not arquivo:
-            return Response(
-                {"erro": "Imagem não enviada"},
-                status=400
-            )
-
+            return Response({"erro": "Imagem não enviada."}, status=400)
         try:
-            facade = PreenchimentoAutomaticoFacade()
-            dados = facade.processar(arquivo)
+            validate_image_file(arquivo)
+        except ValidationError as erro:
+            return Response({"erro": erro.messages[0]}, status=400)
 
-            return Response(dados)
-
-        except ValueError as erro:
-            return Response(
-                {"erro": str(erro)},
-                status=422
-            )
-
-        except genai_errors.APIError:
-            return Response(
-                {
-                    "erro": (
-                        "O serviço de inteligência artificial "
-                        "está temporariamente indisponível."
-                    )
-                },
-                status=503
-            )
+        sugerir = request.data.get("sugerir", "1") == "1"
+        return Response(PreenchimentoAutomaticoFacade().processar(arquivo, sugerir=sugerir))

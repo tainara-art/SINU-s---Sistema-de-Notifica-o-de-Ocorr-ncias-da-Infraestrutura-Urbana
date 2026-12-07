@@ -1,12 +1,14 @@
 # frontend/forms.py
 from django import forms
+from django.db import transaction
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
 from django.utils.crypto import get_random_string
 
 from Usuario.models     import Usuario
 from Prefeitura.models  import Prefeitura
 from Secretaria.models  import Secretaria
-from Ocorrencias.models import Ocorrencia
+from Ocorrencias.models import Ocorrencia, PrioridadeOcorrencia, StatusOcorrencia
 from Fotos.models       import Fotos
 from Fotos.validators   import MAX_FOTOS_POR_OCORRENCIA, validate_image_file
 from core.choices       import CategoriaOcorrencia
@@ -73,7 +75,7 @@ class AlterarSenhaForm(forms.Form):
     nova_senha = forms.CharField(
         label='Nova senha',
         widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Mínimo 8 caracteres', 'autofocus': True}),
-        min_length=8,
+        min_length=8, validators=[validate_password],
     )
     confirmar_senha = forms.CharField(
         label='Confirmar nova senha',
@@ -92,7 +94,7 @@ class AlterarSenhaForm(forms.Form):
 # ---------------------------------------------------------------------------
 
 class UsuarioCadastroForm(BaseStyledForm):
-    password         = forms.CharField(label='Senha',           widget=forms.PasswordInput(attrs={'class': 'form-control'}))
+    password         = forms.CharField(label='Senha', validators=[validate_password],           widget=forms.PasswordInput(attrs={'class': 'form-control'}))
     password_confirm = forms.CharField(label='Confirmar senha', widget=forms.PasswordInput(attrs={'class': 'form-control'}))
 
     class Meta:
@@ -133,6 +135,10 @@ class MultipleImageField(forms.ImageField):
             return []
         if not isinstance(data, (list, tuple)):
             data = [data]
+        if len(data) > MAX_FOTOS_POR_OCORRENCIA:
+            raise forms.ValidationError(f'Envie no máximo {MAX_FOTOS_POR_OCORRENCIA} fotos.')
+        for item in data:
+            validate_image_file(item)
         return [super(MultipleImageField, self).clean(item, initial) for item in data]
 
 
@@ -143,19 +149,21 @@ class MultipleImageField(forms.ImageField):
 class OcorrenciaForm(BaseStyledForm):
     # Campo extra — NÃO vai em Meta.fields pois não é coluna do model
     fotos = MultipleImageField(
-        label='Foto da ocorrência',
+        label='Fotos da ocorrência',
         required=True,
-        help_text=f'Envie até {MAX_FOTOS_POR_OCORRENCIA} fotos (JPG, JPEG, PNG, WEBP, GIF, JFIF).',
+        help_text=f'Envie até {MAX_FOTOS_POR_OCORRENCIA} fotos de até 10 MB cada (JPG, JPEG, PNG, WEBP, GIF, JFIF).',
         widget=MultipleFileInput(attrs={
             'accept': '.jpg,.jpeg,.png,.webp,.gif,.jfif',
             'multiple': True,
         }),
     )
 
+    confirmar_localizacao = forms.BooleanField(label="Confirmo as coordenadas da ocorrência")
+
     class Meta:
         model  = Ocorrencia
         # 'fotos' não está aqui — é campo extra acima
-        fields = ['descricao', 'categoria', 'prefeitura', 'cep', 'latitude', 'longitude', 'anonima']
+        fields = ['descricao', 'categoria', 'prefeitura', 'cep', 'latitude', 'longitude']
         labels = {
             'descricao':  'Descrição',
             'categoria':  'Categoria',
@@ -163,44 +171,36 @@ class OcorrenciaForm(BaseStyledForm):
             'cep':        'CEP do local',
             'latitude':   'Latitude',
             'longitude':  'Longitude',
-            'anonima':    'Enviar anonimamente',
         }
         widgets = {
             'descricao': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Descreva o problema com detalhes...'}),
-            'cep':       forms.TextInput(attrs={
-                'readonly':    'readonly',
-                'placeholder': 'Preenchido automaticamente pelo mapa',
-                'class':       'js-map-cep',
-                'title':       'O CEP é preenchido automaticamente ao selecionar a localização no mapa.',
-            }),
-            'latitude':  forms.HiddenInput(attrs={'class': 'js-map-latitude'}),
-            'longitude': forms.HiddenInput(attrs={'class': 'js-map-longitude'}),
-            'anonima':   forms.CheckboxInput(),
+            'cep': forms.TextInput(attrs={'class': 'js-map-cep', 'placeholder': '00000-000'}),
+            'latitude': forms.NumberInput(attrs={'step': '0.000001', 'min': -90, 'max': 90}),
+            'longitude': forms.NumberInput(attrs={'step': '0.000001', 'min': -180, 'max': 180}),
         }
 
     def __init__(self, *args, anonimo=False, **kwargs):
         super().__init__(*args, **kwargs)
+        self.order_fields(['fotos', 'descricao', 'categoria', 'prefeitura', 'cep',
+                           'latitude', 'longitude', 'confirmar_localizacao'])
         self.fields['cep'].required = True
-        if anonimo:
-            self.fields.pop('anonima', None)
+        self.fields['cep'].widget.attrs.update({'inputmode': 'numeric', 'maxlength': '9', 'autocomplete': 'postal-code'})
 
-    def clean(self):
-        cleaned = super().clean()
-        latitude = cleaned.get('latitude')
-        longitude = cleaned.get('longitude')
+    def clean_cep(self):
+        from core.cep_ocorrencia import validar_cep_ocorrencia
+        return validar_cep_ocorrencia(self.cleaned_data['cep'])
 
-        if latitude is None or longitude is None:
-            raise forms.ValidationError('Selecione a localização da ocorrência no mapa antes de enviar.')
+    def clean_latitude(self):
+        latitude = self.cleaned_data['latitude']
+        if not -90 <= latitude <= 90:
+            raise forms.ValidationError('Informe uma latitude entre -90 e 90.')
+        return latitude
 
-        return cleaned
-
-    def clean_fotos(self):
-        fotos = self.cleaned_data.get('fotos') or []
-        if len(fotos) > MAX_FOTOS_POR_OCORRENCIA:
-            raise forms.ValidationError(f'Envie no máximo {MAX_FOTOS_POR_OCORRENCIA} fotos por ocorrência.')
-        for foto in fotos:
-            validate_image_file(foto)
-        return fotos
+    def clean_longitude(self):
+        longitude = self.cleaned_data['longitude']
+        if not -180 <= longitude <= 180:
+            raise forms.ValidationError('Informe uma longitude entre -180 e 180.')
+        return longitude
 
     def save_fotos(self, ocorrencia):
         for foto in self.cleaned_data.get('fotos') or []:
@@ -244,6 +244,13 @@ class PrefeituraForm(BaseStyledForm):
             'cep':          'CEP',
         }
 
+    def clean_email(self):
+        email = self.cleaned_data['email']
+        if not self.instance.usuario_id and Usuario.objects.filter(email=email).exists():
+            raise forms.ValidationError('O e-mail já está associado a uma conta.')
+        return email
+
+    @transaction.atomic
     def save(self, commit=True):
         prefeitura = super().save(commit=False)
         self._senha_temporaria = None
@@ -266,9 +273,15 @@ class PrefeituraForm(BaseStyledForm):
 # ---------------------------------------------------------------------------
 
 class SecretariaForm(BaseStyledForm):
+    categorias_adicionais = forms.MultipleChoiceField(
+        choices=CategoriaOcorrencia.choices, required=False,
+        label='Categorias complementares',
+        widget=forms.SelectMultiple(attrs={'size': 5}),
+        help_text='Selecione as categorias extras com Ctrl ou Cmd. Não repita a principal.',
+    )
     categoria = forms.ChoiceField(
         choices=[('', '— Selecione uma categoria —')] + list(CategoriaOcorrencia.choices),
-        label='Categoria atendida',
+        label='Categoria principal',
         widget=forms.Select(attrs={'class': 'form-control'}),
     )
 
@@ -276,10 +289,11 @@ class SecretariaForm(BaseStyledForm):
         super().__init__(*args, **kwargs)
         if prefeitura is not None:
             self.fields.pop('prefeitura', None)
+            self.instance.prefeitura = prefeitura
 
     class Meta:
         model  = Secretaria
-        fields = ['name', 'email', 'phone', 'cep', 'categoria', 'prefeitura']
+        fields = ['name', 'email', 'phone', 'cep', 'categoria', 'categorias_adicionais', 'prefeitura']
         labels = {
             'name':       'Nome da secretaria',
             'email':      'E-mail institucional',
@@ -288,6 +302,18 @@ class SecretariaForm(BaseStyledForm):
             'prefeitura': 'Prefeitura vinculada',
         }
 
+    def clean(self):
+        dados = super().clean()
+        municipio = dados.get('prefeitura') or getattr(self.instance, 'prefeitura', None)
+        if municipio and dados.get('categoria') and Secretaria.objects.filter(
+            prefeitura=municipio, categoria=dados['categoria']
+        ).exclude(pk=self.instance.pk).exists():
+            self.add_error('categoria', 'Já existe secretaria para esta categoria no município.')
+        if not self.instance.usuario_id and Usuario.objects.filter(email=dados.get('email')).exists():
+            self.add_error('email', 'O e-mail já está associado a uma conta.')
+        return dados
+
+    @transaction.atomic
     def save(self, commit=True):
         secretaria = super().save(commit=False)
         self._senha_temporaria = None
@@ -304,3 +330,34 @@ class SecretariaForm(BaseStyledForm):
         if commit:
             secretaria.save()
         return secretaria
+
+class AvaliacaoForm(forms.Form):
+    estrelas = forms.TypedChoiceField(label='Nota', coerce=int, choices=[
+        (n, '★' * n) for n in range(1, 6)
+    ])
+    comentario = forms.CharField(label='Comentário (opcional)', required=False, max_length=500,
+                                 widget=forms.Textarea(attrs={'rows': 2}))
+
+
+class OcorrenciaFiltroForm(forms.Form):
+    categoria = forms.ChoiceField(required=False, choices=[('', 'Todas'), *CategoriaOcorrencia.choices])
+    status = forms.ChoiceField(required=False, choices=[('', 'Todos'), *StatusOcorrencia.choices])
+    prioridade = forms.ChoiceField(required=False, choices=[('', 'Todas'), *PrioridadeOcorrencia.choices])
+    inicio = forms.DateField(label='De', required=False, widget=forms.DateInput(attrs={'type': 'date'}))
+    fim = forms.DateField(label='Até', required=False, widget=forms.DateInput(attrs={'type': 'date'}))
+
+    def clean(self):
+        dados = super().clean()
+        if dados.get('inicio') and dados.get('fim') and dados['inicio'] > dados['fim']:
+            self.add_error('fim', 'A data final deve ser igual ou posterior à data inicial.')
+        return dados
+
+    def aplicar(self, ocorrencias):
+        campos = {
+            'categoria': 'categoria', 'status': 'status', 'prioridade': 'prioridade',
+            'inicio': 'date_created__date__gte', 'fim': 'date_created__date__lte',
+        }
+        return ocorrencias.filter(**{
+            destino: self.cleaned_data[origem]
+            for origem, destino in campos.items() if self.cleaned_data.get(origem)
+        })

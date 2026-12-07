@@ -1,8 +1,13 @@
 {% extends 'frontend/base.html' %}
+{% load static %}
 {% block title %}Painel Admin | SINU's{% endblock %}
 
+{% block identidade_administrativa %}<link rel="stylesheet" href="{% static 'frontend/css/identidade_administrativa.css' %}?v=1">{% endblock %}
 {% block content %}
 <section class="container dashboard">
+  <!-- US4/US5: protocolo compartilhado entre perfis -->
+  <div style="margin: 0 0 16px;"><a class="btn btn-soft" style="display:inline-flex;width:auto" href="{% url 'frontend:meus_protocolos' %}"><i class="ph ph-clipboard-text" aria-hidden="true"></i> Consultar protocolos e histórico</a></div>
+
 
   <!-- Cabeçalho -->
   <div class="section-title row-between" style="margin-bottom: 28px;">
@@ -13,6 +18,8 @@
     </div>
     <a class="btn btn-soft" href="/admin/" style="font-size: .88rem;">⚙️ Django Admin</a>
   </div>
+
+  {% include "frontend/cadastro_institucional_modal.html" %}
 
   <!-- Stats -->
   <div class="stats-grid" style="margin-bottom: 28px;">
@@ -31,8 +38,8 @@
   <!-- Tabela com filtros -->
   <article class="panel-card">
     <div class="row-between" style="margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
-      <h2 style="margin: 0;">📋 Todas as ocorrências</h2>
-      <form method="get" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+      <h2 style="margin: 0;"><i class="ph ph-list-dashes" aria-hidden="true"></i> Todas as ocorrências</h2>
+      <form method="get" class="sinus-admin-filtros" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
         <select name="prefeitura" class="form-control" style="width: auto; padding: 8px 12px; font-size: .88rem;">
           <option value="">Todas as prefeituras</option>
           {% for pref in prefeituras %}
@@ -81,8 +88,8 @@
             <td>
               {% if oc.status == 'AB' %}
                 <span class="badge badge-warn">Aberta</span>
-              {% elif oc.status == 'EA' %}
-                <span class="badge badge-blue">Em andamento</span>
+              {% elif oc.status == 'EA' or oc.status == 'AT' %}
+                <span class="badge badge-blue">{{ oc.get_status_display }}</span>
               {% elif oc.status == 'RE' %}
                 <span class="badge badge-ok">Finalizada</span>
               {% else %}

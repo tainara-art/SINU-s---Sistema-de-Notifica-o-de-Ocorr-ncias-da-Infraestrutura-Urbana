@@ -57,7 +57,7 @@
   }
 
   function initializeDashboardMap(element) {
-    if (!window.L || element.dataset.initialized === 'true') return;
+    if (!window.L || element.dataset.initialized === 'true' || !element.getClientRects().length) return;
 
     const defaultLat = parseFloat(element.dataset.defaultLat || '-22.3572');
     const defaultLng = parseFloat(element.dataset.defaultLng || '-47.3842');
@@ -105,6 +105,8 @@
   function initializeAll() {
     document.querySelectorAll('[data-dashboard-map]').forEach(initializeDashboardMap);
   }
+
+  window.SINUS_DASHBOARD_MAPS = {refresh: initializeAll};
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initializeAll);

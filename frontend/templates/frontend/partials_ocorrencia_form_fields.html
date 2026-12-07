@@ -6,15 +6,19 @@
 {% endfor %}
 
 {% for field in form.visible_fields %}
-  <label{% if field.name == 'anonima' %} class="checkbox-field"{% endif %}>
+  <label{% if field.name == 'confirmar_localizacao' %} class="checkbox-field"{% endif %}>
     {{ field.label }}
     {{ field }}
     {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
     {% if field.errors %}<small>{{ field.errors|striptags }}</small>{% endif %}
   </label>
 
-  {% if field.name == 'cep' %}
-    <div class="map-field" data-sinus-map data-default-lat="-22.3572" data-default-lng="-47.3842">
+  {% if field.name == 'fotos' %}
+    <small>A primeira foto será analisada automaticamente pelo Gemini, se configurado. Revise as sugestões antes de enviar.</small>
+    <small class="js-photo-status" role="status" aria-live="polite"></small>
+  {% endif %}
+{% endfor %}
+    <div class="map-field" data-sinus-map data-preenchimento-url="{% url 'preenchimento-automatico' %}" data-default-lat="-22.3572" data-default-lng="-47.3842">
       <div class="map-field-header">
         <div>
           <strong>Localização da ocorrência</strong>
@@ -23,10 +27,10 @@
       </div>
 
       <div class="map-actions">
-        <button type="button" class="btn btn-soft js-use-location">📍 Usar localização atual</button>
+        <button type="button" class="btn btn-soft js-use-location" data-localizacao="gps">📍 Usar localização atual</button>
         <div class="map-search-row">
           <input type="text" class="js-map-search" placeholder="Buscar endereço no mapa">
-          <button type="button" class="btn btn-soft js-search-address">Buscar</button>
+          <button type="button" class="btn btn-soft js-search-address" data-localizacao="endereco">Buscar</button>
         </div>
       </div>
 
@@ -36,8 +40,8 @@
             <strong>Usar localização atual</strong>
             <p>Permita o acesso à localização para marcar automaticamente onde você está.</p>
             <div class="map-location-buttons">
-              <button type="button" class="btn btn-primary js-modal-location">Usar localização atual</button>
-              <button type="button" class="btn btn-soft js-modal-manual">Selecionar no mapa</button>
+              <button type="button" class="btn btn-primary js-modal-location" data-localizacao="gps">Usar localização atual</button>
+              <button type="button" class="btn btn-soft js-modal-manual" data-localizacao="manual">Selecionar no mapa</button>
             </div>
           </div>
         </div>
@@ -46,5 +50,3 @@
 
       <small class="map-status js-location-status">Nenhum local selecionado. Clique no mapa ou use sua localização atual.</small>
     </div>
-  {% endif %}
-{% endfor %}

@@ -114,6 +114,8 @@ p { color: var(--muted); line-height: 1.7; }
 .dashboard { padding: 48px 0; }
 .row-between { display: flex; justify-content: space-between; gap: 20px; align-items: center; }
 .admin-grid { grid-template-columns: 1fr 1fr; margin: 22px 0; }
+.prefeitura-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 24px; margin-bottom: 24px; }
+.prefeitura-grid > * { min-width: 0; }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .quick-actions a { padding: 12px 16px; border-radius: 999px; background: var(--cream); font-weight: 800; }
 .table-wrap { overflow-x: auto; }
@@ -407,3 +409,14 @@ input[readonly].form-control:focus {
   letter-spacing: 0.1em;
   color: var(--text); /* cor escura padrão, igual ao resto do site */
 }
+/* SINUs: consolidação visual incremental */
+.modal-overlay { display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.65); align-items:center; justify-content:center; padding:16px; }
+.modal-content { background:#fff; padding:24px; border-radius:20px; width:min(100%,900px); max-height:90vh; overflow:auto; box-shadow:var(--shadow); }
+.sinus-thumb,.sinus-sem-foto { width:64px; height:64px; object-fit:cover; border-radius:10px; background:var(--line); }
+.sinus-sem-foto { display:grid; place-items:center; color:var(--muted); font-size:1.5rem; }
+.sinus-acoes { display:grid; gap:8px; min-width:140px; }
+.sinus-galeria { margin:24px 0; text-align:left; }
+.sinus-fotos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:12px; }
+.sinus-fotos figure { margin:0; padding:10px; border:1px solid var(--line); border-radius:14px; background:#fff; }
+.sinus-fotos img { display:block; width:100%; height:180px; object-fit:contain; border-radius:10px; }
+.sinus-fotos figcaption { padding:8px 0 0; text-align:center; }

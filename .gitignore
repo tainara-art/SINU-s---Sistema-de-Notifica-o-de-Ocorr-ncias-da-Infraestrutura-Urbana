@@ -5,10 +5,31 @@ venv/
 # Cache do Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
 # Variáveis de ambiente
 .env
+.env.*
+!.env.example
 
 # Arquivos de IDE
 .vscode/
 .idea/
+
+# Banco de dados local
+db.sqlite3
+db.sqlite3-*
+
+# Arquivos de mídia
+media/
+staticfiles/
+
+# Experimentos locais de IA; o código da integração permanece versionado
+/Integrations/ia/local/
+*.local.py
+*.log
+/SINUs-testes/
+/SINUs-automacao-logs/
+.ipynb_checkpoints/
+
+/SINUs_final/

@@ -9,6 +9,8 @@ from Ocorrencias.models import (
 )
 
 from .protocolo_service import ProtocoloService
+from .transicoes_status import TransicaoStatusService
+from Ocorrencias.notificacoes.service import NotificacaoStatusEmailService
 
 
 class StatusOcorrenciaService:
@@ -41,9 +43,14 @@ class StatusOcorrenciaService:
         if status_anterior == novo_status:
             return oc, False
 
+        # Bloqueia transicoes invalidas antes de persistir qualquer registro.
+        TransicaoStatusService.validar(status_anterior, novo_status)
+        if novo_status == StatusOcorrencia.RESOLVIDA and oc.transferencias.filter(situacao='PE').exists():
+            raise ValidationError('Decida a transferência pendente antes de resolver a ocorrência.')
+
         # Ocorrências anteriores à implantação do protocolo
         # precisarão ser regularizadas separadamente.
-        if not oc.protocolo:
+        if not oc.anonima and not oc.protocolo:
             raise ValidationError(
                 "Esta ocorrência ainda não possui protocolo."
             )
@@ -73,6 +80,13 @@ class StatusOcorrenciaService:
             tipo_acao=RegistroProtocolo.TipoAcao.STATUS,
             responsavel=responsavel,
             observacao=descricao,
+        )
+
+        # Notificacao pos-commit; o envio nao altera o historico.
+        NotificacaoStatusEmailService.agendar(
+            ocorrencia_id=oc.pk,
+            status_anterior=status_anterior,
+            novo_status=novo_status,
         )
 
         return oc, True

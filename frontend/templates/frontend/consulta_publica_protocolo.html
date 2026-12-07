@@ -1,0 +1,42 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>SINU's — Consulta pública de protocolo</title>
+  <link rel="stylesheet" href="{% static 'frontend/css/protocolos.css' %}">
+  <style>
+    .sinus-public-input {display:block;width:100%;padding:14px 16px;border-radius:14px;border:1px solid #b8cec5;margin:10px 0 16px;font:inherit;background:white;}
+    .sinus-public-form {max-width:650px;margin:0 auto 24px;}
+    .sinus-public-error {padding:16px;background:#fff0d6;border-radius:14px;margin-bottom:20px;}
+  </style>
+</head>
+<body>
+<header class="site-header"><div class="container nav">
+  <a href="{% url 'frontend:landing' %}" class="brand"><span class="brand-mark">S</span>SINU's</a>
+  <div class="nav-links"><a href="{% url 'frontend:landing' %}">Início</a><a href="{% url 'frontend:login' %}">Entrar</a></div>
+</div></header>
+<main class="container dashboard">
+  <h1 class="dashboard-title">Consultar protocolo</h1>
+  <p class="dashboard-subtitle">Informe o protocolo e a chave de consulta recebidos no cadastro.</p>
+  <form method="post" action="{% url 'frontend:consulta_publica_protocolo' %}" class="glass-card sinus-public-form">
+    {% csrf_token %}
+    <label for="codigo"><strong>Número do protocolo</strong></label>
+    <input class="sinus-public-input" id="codigo" name="codigo" maxlength="40" placeholder="Ex.: 202610-OBR-025" autocomplete="off" required>
+    <label for="chave"><strong>Chave de consulta</strong></label>
+    <input class="sinus-public-input" id="chave" name="chave" maxlength="24" autocomplete="off" required>
+    <button type="submit" class="btn btn-outline">Consultar status</button>
+  </form>
+  {% if mensagem %}<p class="sinus-public-error" role="alert">{{ mensagem }}</p>{% endif %}
+  {% if oc %}
+    <article class="glass-card" style="margin-bottom:24px">
+      <p class="protocol-id">#{{ oc.protocolo }}</p>
+      <h2 class="issue-title">{{ oc.get_categoria_display }}</h2>
+      <p>Status atual: <strong>{{ oc.get_status_display }}</strong></p>
+    </article>
+  {% endif %}
+</main>
+</body>
+</html>

@@ -1,0 +1,89 @@
+/* SINUs - componentes complementares, restritos a protocolos e gestão. */
+.sinus-protocolos .protocol-heading, .sinus-gestao .sinus-page-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; margin:0 0 28px; }
+.sinus-protocolos .protocol-heading>div, .sinus-gestao .sinus-page-heading>div { min-width:0; }
+.sinus-protocolos .dashboard-subtitle, .sinus-gestao .sinus-page-heading p { margin:8px 0 0; }
+.sinus-protocolos .sinus-back, .sinus-gestao .sinus-back { width:auto; flex-shrink:0; gap:8px; white-space:nowrap; margin:0; color:#386655; background:#fff; border:1px solid #b8cec5; }
+.sinus-protocolos .protocol-back { display:flex; justify-content:flex-end; margin-bottom:24px; }
+.sinus-protocolos .protocol-filter { padding:24px 28px; margin-bottom:28px; }
+.sinus-protocolos .sinus-filter-title { font-size:1.15rem; margin:0 0 18px; font-weight:800; }
+.sinus-protocolos .protocol-filter-grid { display:grid; grid-template-columns:minmax(0,1.55fr) repeat(4,minmax(0,1fr)); gap:16px; align-items:start; }
+.sinus-protocolos .protocol-field, .sinus-protocolos .sinus-rating-field { min-width:0; display:grid; gap:6px; }
+.sinus-protocolos .protocol-filter label { display:block; font-size:.85rem; font-weight:700; margin:0; color:var(--text); }
+.sinus-protocolos .protocol-filter select, .sinus-protocolos .protocol-filter input, .sinus-protocolos .protocol-filter textarea { display:block; width:100%; min-width:0; max-width:100%; min-height:46px; padding:11px 12px; border:1px solid #dce7e2; border-radius:14px; font:inherit; color:var(--text); background:#fff; }
+.sinus-protocolos .protocol-filter select:focus, .sinus-protocolos .protocol-filter input:focus, .sinus-protocolos .protocol-filter textarea:focus { outline:2px solid #8fb9a8; outline-offset:2px; }
+.sinus-protocolos .protocol-actions { display:flex; align-items:center; justify-content:flex-end; gap:12px; margin-top:20px; flex-wrap:wrap; }
+.sinus-protocolos .protocol-actions .btn { width:auto; min-width:110px; }
+.sinus-protocolos .sinus-primary { background:#6da28f; color:#fff; box-shadow:0 10px 22px rgba(109,162,143,.24); }
+.sinus-protocolos .sinus-rating-form { display:grid; grid-template-columns:minmax(0,180px) minmax(0,1fr); gap:16px; align-items:start; }
+.sinus-protocolos .sinus-rating-form .protocol-actions, .sinus-protocolos .sinus-rating-form > .errorlist { grid-column:1/-1; }
+.sinus-gestao { display:grid; gap:24px; }
+.sinus-gestao .sinus-page-heading { margin-bottom:0; }
+.sinus-gestao h1 { font-size:clamp(1.8rem,4vw,3rem); line-height:1.12; margin:0; overflow-wrap:anywhere; }
+.sinus-gestao .panel-card { min-width:0; padding:clamp(18px,3vw,30px); scroll-margin-top:100px; }
+.sinus-gestao .panel-card h2 { font-size:clamp(1.3rem,2.5vw,1.75rem); margin:0 0 14px; }
+.sinus-gestao .sinus-description { color:var(--text); font-size:1.1rem; font-weight:600; overflow-wrap:anywhere; }
+.sinus-gestao .sinus-info-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:20px 0 0; }
+.sinus-gestao .sinus-info-grid>div { border:1px solid #e1ece6; background:rgba(255,255,255,.7); border-radius:16px; padding:14px 16px; min-width:0; }
+.sinus-gestao dt { font-size:.78rem; font-weight:700; color:var(--muted); margin-bottom:5px; }
+.sinus-gestao dd { margin:0; font-size:1rem; font-weight:600; color:var(--text); overflow-wrap:anywhere; }
+.sinus-gestao .sinus-two-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:24px; }
+.sinus-gestao .stack-form { margin:0; gap:16px; }
+.sinus-gestao .sinus-form textarea { resize:vertical; min-height:90px; }
+.sinus-gestao .sinus-form input[type=checkbox] { width:18px; height:18px; margin:0; accent-color:#2f6150; }
+.sinus-gestao .sinus-form .helptext, .sinus-gestao small { font-size:.85rem; font-weight:400; color:var(--muted); line-height:1.5; }
+.sinus-gestao .sinus-action-row { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.sinus-gestao .sinus-action-row .btn { width:auto; max-width:100%; }
+.sinus-gestao .sinus-decision { border-color:#b8cec5; }
+.sinus-gestao .sinus-history { display:grid; gap:12px; list-style:none; margin:0 0 16px; padding:0; }
+.sinus-gestao .sinus-history-item { background:rgba(255,255,255,.7); padding:16px; border:1px solid #e1ece6; border-radius:14px; margin-bottom:10px; overflow-wrap:anywhere; }
+.sinus-gestao .sinus-history-item p { margin:0 0 8px; }
+@media(max-width:1000px) { .sinus-protocolos .protocol-filter-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:680px) { .sinus-protocolos .protocol-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .sinus-protocolos .protocol-heading,.sinus-gestao .sinus-page-heading { flex-wrap:wrap; } .sinus-protocolos .sinus-back,.sinus-gestao .sinus-back { margin-left:auto; } .sinus-gestao .sinus-two-columns,.sinus-gestao .sinus-info-grid,.sinus-protocolos .sinus-rating-form { grid-template-columns:1fr; } }
+@media(max-width:380px) { .sinus-protocolos .protocol-filter-grid { grid-template-columns:1fr; } .sinus-protocolos .protocol-filter { padding:18px; } }
+
+.sinus-gestao .sinus-dialog-trigger { display:none; }
+.sinus-gestao .sinus-dialog-ready .sinus-dialog-trigger { display:inline-flex; }
+.sinus-gestao .sinus-dialog { width:min(580px,calc(100% - 32px)); max-height:90vh; padding:28px; border:1px solid #dce7e2; border-radius:24px; color:var(--text); background:#fff; box-shadow:var(--shadow); overflow:auto; }
+.sinus-gestao .sinus-dialog[open]:not(:modal) { position:static; margin:16px 0 0; width:100%; max-height:none; box-shadow:none; }
+.sinus-gestao .sinus-dialog::backdrop { background:rgba(39,50,58,.55); }
+.sinus-gestao .sinus-form p:has(input[type=checkbox]) { display:flex; flex-direction:row-reverse; justify-content:flex-end; align-items:center; gap:10px; }
+
+/* Revisão 3 — somente gestão administrativa e painel da secretaria. */
+/* O modal já é acionado pelo cartão de ações. Sem JS, o formulário continua visível. */
+.sinus-gestao .sinus-decision.sinus-dialog-ready { display:contents; }
+.sinus-gestao .sinus-resolvida-note { margin:14px 0 0; color:#386655; font-size:.95rem; }
+.sinus-secretaria.container { width:min(1440px, calc(100% - 48px)); }
+.sinus-secretaria { display:flex; flex-direction:column; gap:30px; }
+.sinus-secretaria > * { min-width:0; }
+.sinus-secretaria .panel-card { padding:clamp(20px,3vw,32px); margin:0; }
+.sinus-secretaria .stats-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:16px; }
+.sinus-secretaria .sinus-section-heading { margin:0 0 22px; }
+.sinus-secretaria .sinus-section-heading h2 { margin:0 0 7px; }
+.sinus-secretaria .sinus-section-heading p { margin:0; }
+.sinus-secretaria .sinus-transfer-list { display:grid; gap:14px; list-style:none; padding:0; margin:0; }
+.sinus-secretaria .sinus-transfer-item { min-width:0; border:1px solid #dce7e2; border-radius:18px; padding:16px 20px; background:rgba(255,255,255,.72); overflow-wrap:anywhere; }
+.sinus-secretaria .sinus-transfer-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.sinus-secretaria .sinus-transfer-item p { margin:7px 0; }
+.sinus-secretaria .sinus-transfer-item small { color:var(--muted); line-height:1.5; }
+.sinus-secretaria .sinus-transfer-description { color:var(--text); }
+.sinus-secretaria .sinus-transfer-empty { margin:0; padding:18px 20px; background:rgba(207,233,221,.25); border:1px solid #dce7e2; border-radius:14px; }
+.sinus-secretaria .sinus-transfer-actions, .sinus-secretaria-buttons { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.sinus-secretaria .sinus-transfer-actions { margin-top:16px; }
+.sinus-secretaria .sinus-transfer-history { margin-top:24px; border-top:1px solid #dce7e2; padding-top:20px; }
+.sinus-secretaria .sinus-transfer-history summary { cursor:pointer; font-weight:700; margin-bottom:16px; }
+.sinus-secretaria .sinus-transfer-history .sinus-transfer-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.sinus-secretaria-filtros { padding:20px; border:1px solid #dce7e2; border-radius:20px; background:rgba(255,255,255,.48); margin-bottom:26px; }
+.sinus-secretaria-filter-grid { display:grid; grid-template-columns:minmax(0,1.45fr) repeat(2,minmax(0,1fr)) minmax(0,1.25fr); gap:16px; }
+.sinus-secretaria-filter-grid label { display:grid; gap:7px; min-width:0; font-size:.85rem; font-weight:700; }
+.sinus-secretaria-filter-grid input,.sinus-secretaria-filter-grid select { width:100%; min-width:0; min-height:44px; padding:10px 12px; border:1px solid #dce7e2; border-radius:14px; color:var(--text); background:#fff; font:inherit; }
+.sinus-secretaria-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; margin-top:18px; }
+.sinus-secretaria .sinus-checkbox { display:inline-flex; align-items:center; gap:8px; font-size:.9rem; cursor:pointer; }
+.sinus-secretaria .sinus-checkbox input { width:17px; height:17px; accent-color:#386655; }
+.sinus-secretaria .table-wrap { max-width:100%; overflow-x:auto; }
+.sinus-secretaria .table-wrap table { min-width:1050px; }
+.sinus-secretaria .table-wrap th,.sinus-secretaria .table-wrap td { padding:16px 12px; vertical-align:middle; }
+.sinus-secretaria .sinus-acoes { display:flex; flex-wrap:nowrap; align-items:center; gap:10px; min-width:220px; }
+.sinus-secretaria .sinus-acoes .btn,.sinus-secretaria-buttons .btn,.sinus-transfer-actions .btn { width:auto; white-space:nowrap; gap:6px; font-size:.87rem; padding:11px 17px; }
+@media(max-width:1100px) { .sinus-secretaria .stats-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:760px) { .sinus-secretaria.container { width:calc(100% - 32px); } .sinus-secretaria { gap:24px; } .sinus-secretaria .stats-grid,.sinus-secretaria-filter-grid,.sinus-secretaria .sinus-transfer-history .sinus-transfer-list { grid-template-columns:repeat(2,minmax(0,1fr)); } .sinus-secretaria-filtros { padding:16px; } }
+@media(max-width:480px) { .sinus-secretaria .stats-grid,.sinus-secretaria-filter-grid,.sinus-secretaria .sinus-transfer-history .sinus-transfer-list { grid-template-columns:1fr; } .sinus-secretaria-buttons { width:100%; } }

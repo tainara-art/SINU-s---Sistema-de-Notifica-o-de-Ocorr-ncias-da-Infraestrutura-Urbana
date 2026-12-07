@@ -1,0 +1,87 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SINU's - Histórico da Ocorrência</title>
+  <link rel="stylesheet" href="{% static 'frontend/css/protocolos.css' %}?v=2">
+  <link rel="stylesheet" href="{% static 'frontend/css/gestao_interface.css' %}?v=2">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Outfit:wght@900&display=swap" rel="stylesheet">
+  {% if titulo_perfil == "Administração" or titulo_perfil == "Prefeitura" or titulo_perfil == "Secretaria" %}
+  <link rel="stylesheet" href="{% static 'frontend/css/identidade_administrativa.css' %}?v=1">
+  {% endif %}
+</head>
+<body>
+<header class="site-header">
+  <div class="container nav">
+    <a href="{% url 'frontend:landing' %}" class="brand">
+      <div class="brand-mark">S</div>
+      SINU's {{ titulo_perfil }}
+    </a>
+    <div class="nav-links">
+      <a href="{% url 'frontend:landing' %}">Início</a>
+      <a href="{% url 'frontend:meus_protocolos' %}" style="color: var(--text);">Meus Protocolos</a>
+      <a href="{% url 'frontend:dashboard' %}">Painel</a>
+    </div>
+  </div>
+</header>
+<main id="app-container" class="container dashboard sinus-protocolos">
+  <div class="slide-up">
+    <div class="protocol-back"><a class="btn btn-outline sinus-back" href="{% url 'frontend:meus_protocolos' %}"><span aria-hidden="true">←</span> Voltar aos protocolos</a></div>
+    <header class="tracking-header">
+      <span class="badge badge-blue" style="margin-bottom: 16px; font-size: 0.9rem;">Protocolo Oficial</span>
+      <h1 class="dashboard-title">Histórico da Ocorrência</h1>
+      <p class="protocol-id" style="font-size: 1.3rem;">#{{ oc.protocolo }}</p>
+      <h2 class="issue-title" style="margin-top:16px;">{{ oc.descricao }}</h2>
+      <p class="issue-location">Status atual: {{ oc.get_status_display }}</p>
+      <p>Categoria: {{ oc.get_categoria_display }} · Prioridade: {{ oc.get_prioridade_display }}</p>
+      <p>Local: {{ oc.latitude }}, {{ oc.longitude }}{% if oc.cep %} · CEP {{ oc.cep }}{% endif %}</p>
+      <p>Chave para <a href="{% url 'frontend:consulta_publica_protocolo' %}">consulta pública</a>: <code>{{ chave_consulta }}</code></p>
+      {% include 'frontend/galeria_ocorrencia.html' %}
+    </header>
+    {% if pode_avaliar %}
+      <section class="glass-card protocol-filter" id="avaliacao">
+        <h2 class="issue-title">Avaliação do atendimento</h2>
+        {% if oc.avaliacao %}
+          <p>Você atribuiu {{ oc.avaliacao.estrelas }} de 5 estrelas.</p>
+        {% else %}
+          <p>Como foi o atendimento da secretaria responsável?</p>
+          <form method="post" class="sinus-rating-form">{% csrf_token %}
+            {{ form_avaliacao.non_field_errors }}
+            <div class="sinus-rating-field">{{ form_avaliacao.estrelas.label_tag }}{{ form_avaliacao.estrelas }}{{ form_avaliacao.estrelas.errors }}</div>
+            <div class="sinus-rating-field">{{ form_avaliacao.comentario.label_tag }}{{ form_avaliacao.comentario }}{{ form_avaliacao.comentario.errors }}</div>
+            <div class="protocol-actions"><button class="btn sinus-primary">Enviar avaliação</button></div>
+          </form>
+        {% endif %}
+      </section>
+    {% endif %}
+    <div class="timeline-wrapper">
+      <div class="timeline">
+      {% for r in movimentacoes %}
+        <article class="timeline-item slide-up">
+          <div class="timeline-date-panel">
+            <span class="day">{{ r.criado_em|date:'d/m/Y' }}</span>
+            <span class="hour">{{ r.criado_em|date:'H:i' }}</span>
+          </div>
+          <div class="timeline-marker {% if r.tipo_acao == 'CR' %}badge-blue{% elif r.tipo_acao == 'EN' or r.tipo_acao == 'ST' %}badge-warn{% else %}badge-blue{% endif %}"></div>
+          <div class="glass-card timeline-card">
+            <header class="card-header">
+              <h3 class="status-heading">{{ r.get_tipo_acao_display }}</h3>
+              <span class="author-tag">{% if perfil == "usuario" %}{% if r.tipo_acao == "CR" %}Cidadão{% elif r.tipo_acao == "ST" %}Secretaria responsável{% else %}Sistema SINUs{% endif %}{% else %}{% if r.responsavel %}{{ r.responsavel }}{% else %}Sistema SINUs{% endif %}{% endif %}</span>
+            </header>
+            <div class="card-body">
+              <p style="margin:0; color: var(--muted); line-height: 1.6;">{{ r.observacao|default:'Movimentação registrada no sistema.' }}</p>
+              <p class="protocol-id" style="font-size: 0.85rem; margin-top: 12px;">{{ r.codigo }}</p>
+            </div>
+          </div>
+        </article>
+      {% empty %}
+        <div class="glass-card">Nenhuma movimentação disponível para este perfil.</div>
+      {% endfor %}
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,100 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SINU's - Meus Protocolos</title>
+  <link rel="stylesheet" href="{% static 'frontend/css/protocolos.css' %}?v=2">
+  <link rel="stylesheet" href="{% static 'frontend/css/gestao_interface.css' %}?v=2">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Outfit:wght@900&display=swap" rel="stylesheet">
+  {% if titulo_perfil == "Administração" or titulo_perfil == "Prefeitura" or titulo_perfil == "Secretaria" %}
+  <link rel="stylesheet" href="{% static 'frontend/css/identidade_administrativa.css' %}?v=1">
+  {% endif %}
+</head>
+<body>
+<header class="site-header">
+  <div class="container nav">
+    <a href="{% url 'frontend:landing' %}" class="brand">
+      <div class="brand-mark">S</div>
+      SINU's {{ titulo_perfil }}
+    </a>
+    <div class="nav-links">
+      <a href="{% url 'frontend:landing' %}">Início</a>
+      <a href="{% url 'frontend:meus_protocolos' %}" style="color: var(--text);">Meus Protocolos</a>
+      <a href="{% url 'frontend:dashboard' %}">Painel</a>
+    </div>
+  </div>
+</header>
+<main id="app-container" class="container dashboard sinus-protocolos">
+  <div class="fade-in">
+    <header class="protocol-heading">
+      <div><h1 class="dashboard-title">{{ titulo_lista }}</h1>
+      <p class="dashboard-subtitle">Acompanhe as ocorrências sob sua responsabilidade e consulte as movimentações registradas.</p></div>
+      <a class="btn btn-outline sinus-back" href="{% url 'frontend:dashboard' %}"><span aria-hidden="true">←</span> Voltar ao painel</a>
+    </header>
+    <form method="get" class="glass-card protocol-filter">
+      <h2 class="sinus-filter-title">Filtrar ocorrências</h2>
+      {{ filtros.non_field_errors }}
+      <div class="protocol-filter-grid">
+        {% for campo in filtros %}
+          <div class="protocol-field">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+        {% endfor %}
+      </div>
+      <div class="protocol-actions">
+        <a class="btn btn-outline" href="{% url 'frontend:meus_protocolos' %}">Limpar</a>
+        <button class="btn sinus-primary" type="submit">Filtrar</button>
+      </div>
+    </form>
+    <div class="protocol-grid">
+    {% for item in itens %}
+      <article class="glass-card fade-in">
+        <header class="card-top">
+          <span class="protocol-id">#{{ item.oc.protocolo }}</span>
+          {% if item.oc.status == 'AB' %}
+            <span class="badge badge-blue sinus-status-aberta">Aberta</span>
+          {% elif item.oc.status == 'EA' %}
+            <span class="badge badge-warn sinus-status-andamento">Em análise</span>
+          {% elif item.oc.status == 'AT' %}
+            <span class="badge badge-warn sinus-status-andamento">Em atendimento</span>
+          {% elif item.oc.status == 'RE' %}
+            <span class="badge badge-ok">Resolvida</span>
+          {% else %}
+            <span class="badge">{{ item.oc.get_status_display }}</span>
+          {% endif %}
+        </header>
+        <div class="card-main">
+          <h3 class="issue-title">{{ item.oc.descricao|truncatechars:95 }}</h3>
+          <p class="issue-location">📍 {% if item.oc.cep %}CEP {{ item.oc.cep }}{% else %}{{ item.oc.latitude }}, {{ item.oc.longitude }}{% endif %}</p>
+        </div>
+        <div class="card-dates">
+          <div class="date-box">
+            <span class="date-label">Iniciado</span>
+            <time class="date-value">{{ item.oc.date_created|date:'d/m/Y' }}</time>
+          </div>
+          <div class="date-box" style="text-align: right;">
+            <span class="date-label">Resolvido</span>
+            {% if item.resolvido_em %}
+              <time class="date-value" style="color: #1a6940;">{{ item.resolvido_em|date:'d/m/Y' }}</time>
+            {% else %}
+              <span class="date-value pending">Aguardando...</span>
+            {% endif %}
+          </div>
+        </div>
+        <footer class="card-footer">
+          <a class="btn btn-outline" href="{% url 'frontend:protocolo_detalhe' item.oc.protocolo %}">Ver histórico completo</a>
+        </footer>
+      </article>
+    {% empty %}
+      <article class="glass-card">
+        <h3 class="issue-title">Nenhum protocolo disponível para este perfil</h3>
+        <p class="issue-location">Ocorrências antigas sem protocolo ainda precisam de regularização.</p>
+        <a class="btn btn-outline" href="{% url 'frontend:dashboard' %}">Voltar ao painel</a>
+      </article>
+    {% endfor %}
+    </div>
+    {% include "frontend/paginacao_ocorrencias.html" %}
+  </div>
+</main>
+</body>
+</html>

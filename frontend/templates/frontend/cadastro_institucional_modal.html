@@ -1,0 +1,43 @@
+{% load static %}
+<section class="panel-card sinus-cadastro-institucional" aria-labelledby="sinus-cadastro-titulo">
+  <div class="sinus-cadastro-header">
+    <div><span class="eyebrow">Administração</span><h2 id="sinus-cadastro-titulo">Cadastro institucional</h2><p>Gerencie municípios, secretarias e suas categorias de atendimento.</p></div>
+    <div class="sinus-cadastro-acoes">
+      <a class="btn btn-primary" href="{% url 'frontend:prefeituras' %}" data-sinus-dialog="sinus-modal-prefeitura">+ Cadastrar prefeitura</a>
+      <a class="btn btn-primary" href="{% url 'frontend:secretarias' %}" data-sinus-dialog="sinus-modal-secretaria">+ Cadastrar secretaria</a>
+    </div>
+  </div>
+  <div class="sinus-cadastro-acoes">
+    <a class="btn btn-outline" href="{% url 'frontend:prefeituras' %}">Gerenciar prefeituras</a>
+    <a class="btn btn-outline" href="{% url 'frontend:secretarias' %}">Gerenciar secretarias</a>
+  </div>
+</section>
+<dialog id="sinus-modal-prefeitura" class="sinus-cadastro-dialog" aria-labelledby="sinus-modal-pref-titulo" {% if cadastro_modal_aberto == 'prefeitura' %}data-sinus-open{% endif %}>
+  <div class="sinus-cadastro-header"><h2 id="sinus-modal-pref-titulo">Cadastrar prefeitura</h2><button class="btn btn-outline" type="button" data-sinus-close aria-label="Fechar">×</button></div>
+  <p>O acesso institucional será criado junto com o cadastro.</p>
+  <form method="post" action="{% url 'frontend:dashboard' %}" class="stack-form sinus-cadastro-form">
+    {% csrf_token %}<input type="hidden" name="cadastro_institucional" value="prefeitura">
+    {{ form_cadastro_prefeitura.non_field_errors }}
+    {% for field in form_cadastro_prefeitura %}<div class="sinus-cadastro-campo">{{ field.label_tag }}{{ field }}{{ field.errors }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}
+    <div class="sinus-cadastro-acoes sinus-cadastro-rodape"><button type="button" class="btn btn-outline" data-sinus-close>Cancelar</button><button class="btn btn-primary" type="submit">Cadastrar prefeitura</button></div>
+  </form>
+</dialog>
+<dialog id="sinus-modal-secretaria" class="sinus-cadastro-dialog" aria-labelledby="sinus-modal-sec-titulo" {% if cadastro_modal_aberto == 'secretaria' %}data-sinus-open{% endif %}>
+  <div class="sinus-cadastro-header"><h2 id="sinus-modal-sec-titulo">Cadastrar secretaria</h2><button class="btn btn-outline" type="button" data-sinus-close aria-label="Fechar">×</button></div>
+  <p>Selecione a prefeitura, a categoria principal e as complementares.</p>
+  <form method="post" action="{% url 'frontend:dashboard' %}" class="stack-form sinus-cadastro-form">
+    {% csrf_token %}<input type="hidden" name="cadastro_institucional" value="secretaria">
+    {{ form_cadastro_secretaria.non_field_errors }}
+    {% for field in form_cadastro_secretaria %}<div class="sinus-cadastro-campo">{{ field.label_tag }}{{ field }}{{ field.errors }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}
+    <div class="sinus-cadastro-acoes sinus-cadastro-rodape"><button type="button" class="btn btn-outline" data-sinus-close>Cancelar</button><button class="btn btn-primary" type="submit">Cadastrar secretaria</button></div>
+  </form>
+</dialog>
+{% if credencial_institucional %}
+<dialog id="sinus-modal-credencial" class="sinus-cadastro-dialog" data-sinus-open aria-labelledby="sinus-credencial-titulo">
+  <h2 id="sinus-credencial-titulo">Cadastro realizado</h2>
+  <p>Entregue estas credenciais de forma segura ao responsável. A senha é temporária e deverá ser trocada no primeiro acesso.</p>
+  <dl><dt>E-mail</dt><dd>{{ credencial_institucional.email }}</dd><dt>Senha temporária</dt><dd><code>{{ credencial_institucional.senha }}</code></dd></dl>
+  <button class="btn btn-primary" type="button" data-sinus-close>Entendido</button>
+</dialog>
+{% endif %}
+<script src="{% static 'frontend/js/cadastro_institucional.js' %}" defer></script>

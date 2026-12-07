@@ -25,12 +25,12 @@ class ValidacaoDecorator(AnalisadorDecorator):
             for codigo, _ in CategoriaOcorrencia.choices
         }
 
-        if categoria not in categorias_validas:
+        if not isinstance(categoria, str) or categoria not in categorias_validas:
             raise ValueError(
                 f"Categoria inválida retornada pela IA: {categoria}"
             )
 
-        if not descricao or not descricao.strip():
+        if not isinstance(descricao, str) or not 1 <= len(descricao.strip()) <= 450:
             raise ValueError(
                 "A IA não retornou uma descrição válida."
             )

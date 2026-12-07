@@ -9,7 +9,8 @@
       <p>O SINU's centraliza denúncias urbanas, direciona demandas para secretarias e ajuda a prefeitura a acompanhar indicadores com mais transparência.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="{% url 'frontend:cadastro_usuario' %}">Começar agora</a>
-        <a class="btn btn-outline" href="{% url 'frontend:ocorrencia_anonima' %}">Enviar anônimamente</a>
+        {% if not request.user.is_authenticated %}<a class="btn btn-outline" href="{% url 'frontend:ocorrencia_anonima' %}">Enviar anonimamente</a>{% endif %}
+        <a class="btn btn-outline" href="{% url 'frontend:consulta_publica_protocolo' %}">Consultar protocolo</a>
       </div>
     </div>
     <div class="hero-card glass-card">

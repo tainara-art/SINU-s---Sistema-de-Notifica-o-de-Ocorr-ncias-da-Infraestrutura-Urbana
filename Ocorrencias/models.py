@@ -67,11 +67,24 @@ class Ocorrencia(models.Model):
     editable=False
     )
 
+    prazo_atendimento = models.DateTimeField(null=True, blank=True, editable=False)
     date_created = models.DateTimeField(auto_now_add=True)
     date_update  = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f'{self.get_categoria_display()} - {self.get_status_display()}'
+
+
+class Avaliacao(models.Model):
+    ocorrencia = models.OneToOneField(Ocorrencia, on_delete=models.PROTECT, related_name='avaliacao')
+    estrelas = models.PositiveSmallIntegerField(choices=[(n, str(n)) for n in range(1, 6)])
+    comentario = models.CharField(max_length=500, blank=True)
+    criada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(
+            condition=models.Q(estrelas__range=(1, 5)), name='avaliacao_estrelas_1_a_5',
+        )]
 
 
 class HistoricoStatus(models.Model):

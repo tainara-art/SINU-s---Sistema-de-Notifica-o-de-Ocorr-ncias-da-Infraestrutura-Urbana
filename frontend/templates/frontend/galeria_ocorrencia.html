@@ -1,0 +1,13 @@
+<section class="sinus-galeria" aria-label="Fotos da ocorrência">
+  <h3>Fotos da ocorrência</h3>
+  <div class="sinus-fotos">
+  {% for foto in oc.fotos_da_ocorrencia.all %}
+    <figure>
+      <a href="{{ foto.arquivo.url }}?visualizar=1" target="_blank" rel="noopener">
+        <img src="{{ foto.arquivo.url }}?visualizar=1" alt="Foto {{ forloop.counter }} da ocorrência" loading="lazy">
+      </a>
+      <figcaption><a href="{{ foto.arquivo.url }}">Baixar foto {{ forloop.counter }}</a></figcaption>
+    </figure>
+  {% empty %}<p>Nenhuma foto registrada nesta ocorrência.</p>{% endfor %}
+  </div>
+</section>

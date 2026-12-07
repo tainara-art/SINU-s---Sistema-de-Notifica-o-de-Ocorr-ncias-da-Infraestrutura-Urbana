@@ -1,3 +1,6 @@
+from google.genai import errors as genai_errors
+import httpx
+
 from Fotos.services.exif_service import ExifService
 
 from Integrations.ia.factories.gemini_factory import (
@@ -16,40 +19,18 @@ class PreenchimentoAutomaticoFacade:
     de uma fotografia.
     """
 
-    def __init__(self):
-        factory = GeminiFactory()
+    def processar(self, arquivo, sugerir=True):
+        localizacao = ExifService.obter_localizacao(arquivo)
+        builder = OcorrenciaBuilder().com_localizacao(localizacao)
+        if not sugerir:
+            return builder.construir()
 
-        self.analisador = factory.criar_analisador()
-
-    def processar(self, arquivo):
-        """
-        Coordena:
-        1. leitura de localização EXIF;
-        2. análise visual por IA;
-        3. construção dos dados da ocorrência.
-        """
-
-        if hasattr(arquivo, "seek"):
+        try:
             arquivo.seek(0)
+            analise = GeminiFactory().criar_analisador().analisar(arquivo)
+        except (ValueError, genai_errors.APIError, httpx.HTTPError):
+            dados = builder.construir()
+            dados["aviso"] = "Sugestões indisponíveis. Preencha a categoria e a descrição manualmente."
+            return dados
 
-        localizacao = ExifService.obter_localizacao(
-            arquivo
-        )
-
-        if hasattr(arquivo, "seek"):
-            arquivo.seek(0)
-
-        analise = self.analisador.analisar(
-            arquivo
-        )
-
-        builder = OcorrenciaBuilder()
-
-        dados = (
-            builder
-            .com_localizacao(localizacao)
-            .com_analise_ia(analise)
-            .construir()
-        )
-
-        return dados
+        return builder.com_analise_ia(analise).construir()

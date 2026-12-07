@@ -1,6 +1,31 @@
 {% extends 'frontend/base.html' %}
 {% load static %}
-{% block title %}Meu Painel | SINU's
+{% block title %}Meu Painel | SINU's{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  .btn-gigante {
+    background-color: #2f6150; color: #fff; padding: 16px 32px; font-size: 1.2rem;
+    border-radius: 50px; text-decoration: none; font-weight: bold; box-shadow: 0 4px 14px rgba(47, 97, 80, 0.4);
+    transition: all 0.3s ease; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .btn-gigante:hover { background-color: #244b3e; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(47, 97, 80, 0.6); }
+
+  .modal-overlay {
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.7); z-index: 9999; justify-content: center; align-items: center;
+  }
+  .modal-content {
+    background: #fff; padding: 32px; border-radius: 20px; width: 95%; max-width: 600px;
+    max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+  }
+
+  .rating-stars { display: flex; gap: 8px; flex-direction: row-reverse; justify-content: flex-end; }
+  .rating-stars input { display: none; }
+  .rating-stars label { font-size: 1.8rem; color: #ddd; cursor: pointer; transition: color 0.2s; }
+  .rating-stars input:checked ~ label, .rating-stars label:hover, .rating-stars label:hover ~ label { color: #f4a94e; }
+</style>
 <script>
   document.querySelectorAll('.js-single-submit').forEach((form) => {
     form.addEventListener('submit', () => {
@@ -15,26 +40,20 @@
 </script>
 {% endblock %}
 
-{% block extra_css %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-{% endblock %}
-
 {% block content %}
 <section class="container dashboard">
 
-  <!-- Cabeçalho -->
   <div class="section-title row-between" style="margin-bottom: 28px;">
     <div>
       <span class="eyebrow">Cidadão</span>
       <h1>Olá, {{ request.user.name|default:request.user.email }}</h1>
       <p style="margin: 0;">Acompanhe suas ocorrências registradas.</p>
     </div>
-    <a class="btn btn-primary" href="#registrar" id="btn-registrar">
-      + Registrar ocorrência
+    <a href="#" id="btn-abrir-modal" class="btn-gigante">
+      <i class="ph ph-plus-circle" style="font-size: 1.6rem; margin-right: 8px;"></i> REGISTRAR OCORRÊNCIA
     </a>
   </div>
 
-  <!-- Stats -->
   <div class="stats-grid" style="margin-bottom: 28px;">
     <div class="stat-card"><strong>{{ total }}</strong><span>Minhas ocorrências</span></div>
     <div class="stat-card" style="border-left: 4px solid #f4a94e;">
@@ -51,8 +70,14 @@
   <article class="panel-card dashboard-map-card" style="margin-bottom: 24px;">
     <div class="row-between" style="margin-bottom: 14px; flex-wrap: wrap; gap: 12px;">
       <div>
-        <h2 style="margin: 0;">🗺️ Mapa das minhas ocorrências</h2>
-        <p style="margin: 4px 0 0; color: var(--muted); font-size: .9rem;">Pins das ocorrências registradas por você.</p>
+        <h2 style="margin: 0; display:flex; align-items:center;">
+          <i class="ph ph-map-trifold" style="font-size: 1.4rem; margin-right: 8px; color: #2a6a9a;"></i> Mapa das minhas ocorrências abertas
+        </h2>
+        <p style="margin: 12px 0 0;">
+          <a class="btn btn-soft" href="{% url 'frontend:meus_protocolos' %}" style="display:inline-flex; align-items:center;">
+            <i class="ph ph-clipboard-text" style="font-size: 1.1rem; margin-right: 6px;"></i> Acompanhar meus protocolos
+          </a>
+        </p>
       </div>
       <span class="map-count">{{ ocorrencias_mapa|length }} ocorrências no mapa</span>
     </div>
@@ -61,41 +86,59 @@
 
   {{ ocorrencias_mapa|json_script:"usuario-ocorrencias-map-data" }}
 
-  <!-- Lista de ocorrências -->
   <article class="panel-card" style="margin-bottom: 24px;">
-    <h2>📋 Minhas ocorrências</h2>
+    <h2 style="display:flex; align-items:center;">
+      <i class="ph ph-list-dashes" style="font-size: 1.4rem; margin-right: 8px; color: #2f6150;"></i> Minhas ocorrências
+    </h2>
 
     {% if minhas_ocorrencias %}
       <div class="table-wrap" style="margin-top: 16px;">
         <table>
           <thead>
             <tr>
+              <th>Código</th>
               <th>Descrição</th>
               <th>Categoria</th>
               <th>Status</th>
-              <th>Data</th>
+              <th>Atualizações da secretaria</th>
+              <th>Avaliação</th>
             </tr>
           </thead>
           <tbody>
             {% for oc in minhas_ocorrencias %}
             <tr>
-              <td style="max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              <td style="color: var(--muted); font-size: .82rem; font-weight: bold;">#{{ oc.id }}</td>
+              <td style="max-width: 280px; font-size: 1.1rem; font-weight: 600;">
                 {{ oc.descricao }}
+                <div style="font-size: 0.8rem; font-weight: normal; color: var(--muted); margin-top: 4px;">
+                  <i class="ph ph-calendar"></i> {{ oc.date_created|date:"d/m/Y H:i" }}
+                </div>
               </td>
-              <td>{{ oc.get_categoria_display }}</td>
+              <td>
+                <span style="background: #f0f0f0; padding: 4px 8px; border-radius: 6px; font-size: .85rem;">{{ oc.get_categoria_display }}</span>
+              </td>
               <td>
                 {% if oc.status == 'AB' %}
-                  <span class="badge badge-warn">Aberta</span>
+                  <span class="badge badge-warn" style="font-size: .9rem; padding: 6px 10px;">Aberta</span>
                 {% elif oc.status == 'EA' %}
-                  <span class="badge badge-blue">Em andamento</span>
+                  <span class="badge badge-blue" style="font-size: .9rem; padding: 6px 10px;">Em andamento</span>
                 {% elif oc.status == 'RE' %}
-                  <span class="badge badge-ok">Finalizada</span>
+                  <span class="badge badge-ok" style="font-size: .9rem; padding: 6px 10px;">Finalizada</span>
                 {% else %}
-                  <span class="badge">{{ oc.get_status_display }}</span>
+                  <span class="badge" style="font-size: .9rem; padding: 6px 10px;">{{ oc.get_status_display }}</span>
                 {% endif %}
               </td>
-              <td style="color: var(--muted); font-size: .85rem;">
-                {{ oc.date_created|date:"d/m/Y" }}
+              <td style="font-size: .85rem; color: var(--muted); max-width: 200px;">
+                {% if oc.protocolo %}<a href="{% url 'frontend:protocolo_detalhe' oc.protocolo %}">Ver histórico e atualizações</a>{% else %}Sem protocolo{% endif %}
+              </td>
+              <td>
+                {% if oc.avaliacao %}
+                  <span style="color:#c47a1a;font-weight:700;">{{ oc.avaliacao.estrelas }}/5 ★</span>
+                {% elif oc.status == 'RE' and oc.protocolo %}
+                  <a class="btn btn-soft" href="{% url 'frontend:protocolo_detalhe' oc.protocolo %}#avaliacao">Avaliar atendimento</a>
+                {% else %}
+                  <span style="color:var(--muted);font-size:.8rem;">Aguardando finalização</span>
+                {% endif %}
               </td>
             </tr>
             {% endfor %}
@@ -104,83 +147,82 @@
       </div>
     {% else %}
       <div class="empty-state">
-        <span style="font-size: 2.5rem;">🗺️</span>
+        <i class="ph-fill ph-map-trifold" style="font-size: 3.5rem; color: var(--muted); margin-bottom: 12px;"></i>
         <p>Você ainda não registrou nenhuma ocorrência.</p>
-        <p style="font-size: .9rem;">Clique em "Registrar ocorrência" para começar.</p>
+        <p style="font-size: .9rem;">Clique em "REGISTRAR OCORRÊNCIA" para começar.</p>
       </div>
     {% endif %}
   </article>
 
-  <!-- Formulário de nova ocorrência (colapsável) -->
-  <article class="panel-card" id="registrar" style="display: none;">
-    <div class="row-between" style="margin-bottom: 16px;">
-      <h2 style="margin: 0;">📍 Registrar ocorrência</h2>
-      <button class="btn btn-soft" id="btn-fechar"
-              style="padding: 8px 16px; font-size: .85rem; border-radius: 12px;">
-        ✕ Fechar
-      </button>
-    </div>
-    <p style="margin-bottom: 4px;">Informe o problema, a categoria e a localização.</p>
+</section>
 
-    <form method="post" enctype="multipart/form-data" class="stack-form js-single-submit" style="margin-top: 16px;">
+<div id="modalRegistrar" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Registrar ocorrência">
+  <div class="modal-content">
+    <div class="row-between" style="margin-bottom: 24px; border-bottom: 1px solid #eee; padding-bottom: 12px;">
+      <h2 style="margin: 0; display:flex; align-items:center; font-size: 1.6rem; color: #2f6150;">
+        <i class="ph ph-map-pin-line" style="font-size: 1.8rem; margin-right: 8px; color: #c47a1a;"></i> Registrar Ocorrência
+      </h2>
+      <button type="button" class="btn btn-soft" id="btn-fechar-modal" style="padding: 8px 16px; font-size: .9rem; border-radius: 12px; font-weight: bold;">✕ Cancelar</button>
+    </div>
+
+    <p style="margin-bottom: 16px;">Informe o problema, a categoria e a localização.</p>
+
+    <form method="post" enctype="multipart/form-data" class="stack-form js-single-submit">
       {% csrf_token %}
       {% include 'frontend/partials_ocorrencia_form_fields.html' %}
-      <button class="btn btn-primary" type="submit" style="margin-top: 8px;">
+
+      <!-- O BOTÃO AGORA USA APENAS AS CLASSES PADRÕES DO SEU SITE -->
+      <button class="btn btn-primary" type="submit" style="width: 100%; margin-top: 16px; padding: 14px; font-size: 1.1rem; border-radius: 12px;">
         Enviar ocorrência
       </button>
     </form>
-  </article>
+  </div>
+</div>
 
-</section>
-
-<script>
-  const btnRegistrar = document.getElementById('btn-registrar');
-  const btnFechar    = document.getElementById('btn-fechar');
-  const formPanel    = document.getElementById('registrar');
-
-  btnRegistrar.addEventListener('click', function(e) {
-    e.preventDefault();
-    formPanel.style.display = 'block';
-    formPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setTimeout(() => {
-      if (window.SINUS_MAPS && typeof window.SINUS_MAPS.invalidateAll === 'function') {
-        window.SINUS_MAPS.invalidateAll();
-      }
-    }, 250);
-  });
-
-  btnFechar.addEventListener('click', function() {
-    formPanel.style.display = 'none';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-
-  // Se vier com erro de validação, mantém o form aberto
-  {% if form.errors %}
-    formPanel.style.display = 'block';
-    setTimeout(() => {
-      if (window.SINUS_MAPS && typeof window.SINUS_MAPS.invalidateAll === 'function') {
-        window.SINUS_MAPS.invalidateAll();
-      }
-    }, 250);
-  {% endif %}
-</script>
-
-<script>
-  document.querySelectorAll('.js-single-submit').forEach((form) => {
-    form.addEventListener('submit', () => {
-      const button = form.querySelector('button[type="submit"]');
-      if (button) {
-        button.disabled = true;
-        button.dataset.originalText = button.textContent;
-        button.textContent = 'Enviando...';
-      }
-    });
-  });
-</script>
 {% endblock %}
 
 {% block extra_js %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="{% static 'frontend/js/painel_mapa_ocorrencias.js' %}"></script>
 <script src="{% static 'frontend/js/ocorrencia_mapa.js' %}"></script>
+
+<script>
+  const btnAbrirModal = document.getElementById('btn-abrir-modal');
+  const btnFecharModal = document.getElementById('btn-fechar-modal');
+  const modalRegistrar = document.getElementById('modalRegistrar');
+
+  btnAbrirModal.addEventListener('click', function(e) {
+    e.preventDefault();
+    modalRegistrar.style.display = 'flex';
+    // Força o mapa a recalcular o tamanho quando o modal abre (resolve problema do mapa cinza/cortado)
+    setTimeout(() => {
+      if (window.SINUS_MAPS && typeof window.SINUS_MAPS.invalidateAll === 'function') {
+        window.SINUS_MAPS.invalidateAll();
+      }
+    }, 250);
+  });
+
+  btnFecharModal.addEventListener('click', function(e) {
+    e.preventDefault();
+    modalRegistrar.style.display = 'none';
+  });
+
+  {% if form.errors %}
+    modalRegistrar.style.display = 'flex';
+    setTimeout(() => {
+      if (window.SINUS_MAPS && typeof window.SINUS_MAPS.invalidateAll === 'function') {
+        window.SINUS_MAPS.invalidateAll();
+      }
+    }, 250);
+  {% endif %}
+
+  document.addEventListener("DOMContentLoaded", function() {
+    const scriptTag = document.getElementById("usuario-ocorrencias-map-data");
+    if (scriptTag) {
+      let data = JSON.parse(scriptTag.textContent);
+      data = data.filter(item => item.status === 'AB');
+      scriptTag.textContent = JSON.stringify(data);
+    }
+  });
+</script>
 {% endblock %}

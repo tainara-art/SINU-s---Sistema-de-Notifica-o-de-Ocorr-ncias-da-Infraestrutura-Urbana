@@ -1,8 +1,10 @@
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 from Ocorrencias.models import (
     Ocorrencia,
+    HistoricoStatus,
     RegistroProtocolo,
     SequenciaProtocolo,
 )
@@ -19,10 +21,36 @@ class ProtocoloService:
         202610-OBR-001
     """
 
-    SIGLA_PILOTO = "OBR"
+    # Siglas sugeridas para categorias; o campo secretaria.sigla
+    # tem prioridade quando preenchido. Nao reescreve codigos antigos.
+    SIGLAS_POR_CATEGORIA = {
+        "SB": "SAN",  # Saneamento
+        "PV": "PAV",  # Pavimentacao
+        "IP": "ILU",  # Iluminacao publica
+        "LU": "LIM",  # Limpeza urbana
+        "AS": "ANI",  # Animais em risco
+        "AP": "ARB",  # Arborizacao
+        "ST": "SIN",  # Sinalizacao
+        "OS": "OBR",  # Obras
+    }
+
+    @staticmethod
+    def chave_consulta(protocolo):
+        return salted_hmac("sinus.consulta-publica", protocolo, algorithm="sha256").hexdigest()[:24].upper()
 
     @classmethod
-    def _gerar_codigo(cls):
+    def _sigla_da_ocorrencia(cls, ocorrencia):
+        secretaria = ocorrencia.secretaria if ocorrencia.secretaria_id else None
+        cadastrada = (secretaria.sigla or "").strip().upper() if secretaria else ""
+        if cadastrada:
+            if len(cadastrada) != 3 or not all("A" <= c <= "Z" for c in cadastrada):
+                raise ValueError("A sigla da secretaria deve conter 3 letras de A a Z.")
+            return cadastrada
+        return cls.SIGLAS_POR_CATEGORIA.get(ocorrencia.categoria, "GER")
+
+
+    @classmethod
+    def _gerar_codigo(cls, ocorrencia):
         """
         Gera o próximo número da competência.
 
@@ -30,7 +58,7 @@ class ProtocoloService:
         """
 
         competencia = timezone.localdate().strftime("%Y%m")
-        sigla = cls.SIGLA_PILOTO
+        sigla = cls._sigla_da_ocorrencia(ocorrencia)
 
         # Bloqueia a sequência durante a atualização
         # em bancos que suportam SELECT FOR UPDATE.
@@ -77,12 +105,15 @@ class ProtocoloService:
             .get(pk=ocorrencia.pk)
         )
 
+        if ocorrencia_db.anonima:
+            return None
+
         if ocorrencia_db.protocolo:
             raise ValueError(
                 "Esta ocorrência já possui um protocolo."
             )
 
-        codigo = cls._gerar_codigo()
+        codigo = cls._gerar_codigo(ocorrencia_db)
 
         # Primeiro evento da timeline.
         registro = RegistroProtocolo.objects.create(
@@ -125,6 +156,17 @@ class ProtocoloService:
             .get(pk=ocorrencia.pk)
         )
 
+        if ocorrencia_db.anonima:
+            # Ocorrências anônimas só possuem histórico administrativo interno.
+            # Mudanças de status já foram registradas pelo StatusOcorrenciaService.
+            if tipo_acao != RegistroProtocolo.TipoAcao.STATUS:
+                HistoricoStatus.objects.create(
+                    ocorrencia=ocorrencia_db, status_anterior=ocorrencia_db.status,
+                    status_novo=ocorrencia_db.status, observacao=observacao,
+                    responsavel=responsavel,
+                )
+            return None
+
         if not ocorrencia_db.protocolo:
             raise ValueError(
                 "A ocorrência ainda não possui protocolo inicial."
@@ -143,7 +185,7 @@ class ProtocoloService:
         ):
             raise ValueError("Visibilidade inválida.")
 
-        codigo = cls._gerar_codigo()
+        codigo = cls._gerar_codigo(ocorrencia_db)
 
         return RegistroProtocolo.objects.create(
             ocorrencia=ocorrencia_db,

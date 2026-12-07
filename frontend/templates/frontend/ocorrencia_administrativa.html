@@ -1,0 +1,155 @@
+{% extends 'frontend/base.html' %}
+{% load static %}
+{% block title %}Ocorrência {% if oc.anonima %}anônima #{{ oc.pk }}{% else %}{{ oc.protocolo|default:oc.pk }}{% endif %} | SINUs{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'frontend/css/gestao_interface.css' %}?v=3">{% endblock %}
+{% block identidade_administrativa %}<link rel="stylesheet" href="{% static 'frontend/css/identidade_administrativa.css' %}?v=1">{% endblock %}
+{% block content %}
+<section class="container dashboard sinus-gestao">
+  <header class="sinus-page-heading">
+    <div><span class="eyebrow">Gerenciamento de ocorrências</span>
+      <h1>Ocorrência {% if oc.anonima %}anônima #{{ oc.pk }}{% else %}{{ oc.protocolo|default:oc.pk }}{% endif %}</h1>
+      <p>Informações, atendimento e ações da secretaria responsável.</p></div>
+    <a class="btn btn-outline sinus-back" href="{% url 'frontend:dashboard' %}"><span aria-hidden="true">←</span> Voltar ao painel</a>
+  </header>
+  <article class="panel-card">
+    <h2>Informações da ocorrência</h2>
+    <p class="sinus-description">{{ oc.descricao }}</p>
+    <dl class="sinus-info-grid">
+      <div><dt>Município</dt><dd>{{ oc.prefeitura }}</dd></div>
+      <div><dt>Secretaria atual</dt><dd>{{ oc.secretaria|default:"Sem secretaria" }}</dd></div>
+      <div><dt>Categoria</dt><dd>{{ oc.get_categoria_display }}</dd></div>
+      <div><dt>Prioridade</dt><dd>{{ oc.get_prioridade_display }}</dd></div>
+      <div><dt>Status</dt><dd>{{ oc.get_status_display }}</dd></div>
+      <div><dt>Prazo de atendimento</dt><dd>{{ oc.data_limite|date:"d/m/Y H:i" }} · {{ situacao_prazo }}</dd></div>
+      <div><dt>Registro</dt><dd>{{ oc.date_created|date:"d/m/Y H:i" }}</dd></div>
+      <div><dt>Localização</dt><dd>{{ oc.cep }} · {{ oc.latitude }}, {{ oc.longitude }}</dd></div>
+    </dl>
+    {% include 'frontend/galeria_ocorrencia.html' %}
+  </article>
+  {% if oc.status != 'RE' %}{% if oc.protocolo or oc.anonima %}
+  <article class="panel-card">
+    <h2>Prioridade e prazo</h2>
+    <div class="sinus-two-columns">
+      <form method="post" class="stack-form">{% csrf_token %}
+        <label>Revisar prioridade
+          <select name="prioridade" class="form-control">
+            {% for valor, rotulo in prioridades %}<option value="{{ valor }}" {% if oc.prioridade == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+          </select>
+        </label>
+        {% if erro_prioridade %}<p role="alert">{{ erro_prioridade }}</p>{% endif %}
+        <button class="btn btn-primary" name="acao" value="prioridade">Salvar prioridade</button>
+      </form>
+      <form method="post" class="stack-form">
+        {% csrf_token %}
+        {{ prazo_form.as_p }}
+        <button class="btn btn-primary" name="acao" value="prazo">Salvar prazo</button>
+        <small>O prazo inicial é calculado pela prioridade. Uma nova revisão de prioridade recalcula o prazo.</small>
+      </form>
+    </div>
+  </article>
+  {% endif %}{% endif %}
+  <article class="panel-card" id="acoes-ocorrencia">
+    <h2>Ações da ocorrência</h2>
+    <div class="sinus-action-row">
+      {% if pode_solicitar %}<a class="btn btn-outline" href="#transferencias">↔ Transferir</a>{% endif %}
+      {% if pode_encaminhar %}
+        <form method="post">{% csrf_token %}<button class="btn btn-primary" name="acao" value="encaminhar">Encaminhar à secretaria responsável</button></form>
+        <a class="btn btn-outline" href="{% url 'frontend:secretarias' %}">Configurar categorias</a>
+      {% endif %}
+      {% if pode_resolver %}<a class="btn btn-primary" href="#resolver">✓ Resolver ocorrência</a>{% endif %}
+      {% if pode_reabrir %}<a class="btn btn-primary" href="#reabrir">↻ Reabrir ocorrência</a>{% endif %}
+      {% if oc.status == 'AB' %}{% if oc.protocolo or oc.anonima %}<a class="btn btn-primary" href="#atendimento">Iniciar atendimento</a>{% endif %}{% endif %}
+    </div>
+    {% if oc.status == 'AB' %}{% if oc.protocolo or oc.anonima %}<p>Para resolver, primeiro registre um atendimento e selecione Em análise ou Em atendimento.</p>{% endif %}{% endif %}
+    {% if erro_encaminhamento %}<p role="alert">{{ erro_encaminhamento }}</p>{% endif %}
+    {% if not oc.protocolo and not oc.anonima %}<p>Regularize o protocolo antes de alterar o status.</p>{% endif %}
+    {% if oc.status == 'RE' %}<p class="sinus-resolvida-note">✓ Ocorrência finalizada. O histórico permanece disponível para consulta.</p>{% endif %}
+  </article>
+  {% if oc.status != 'RE' or atendimento.is_bound %}
+  <article class="panel-card" id="atendimento">
+    <h2>Registrar atendimento</h2>
+    {% if not oc.protocolo and not oc.anonima %}<p>A alteração de status exige um protocolo inicial.</p>{% endif %}
+    <p>Registre as providências. A conclusão é feita separadamente em Resolver ocorrência.</p>
+    <form method="post" enctype="multipart/form-data" class="stack-form sinus-form">
+      {% csrf_token %}
+      {{ atendimento.as_p }}
+      <div class="sinus-action-row"><button class="btn btn-primary" name="acao" value="atendimento">Registrar atendimento</button></div>
+    </form>
+  </article>
+  {% endif %}
+  {% if pode_resolver or resolver_form.is_bound %}
+  <article class="panel-card sinus-decision" id="resolver">
+    <dialog class="sinus-dialog" id="dialog-resolver" aria-labelledby="titulo-resolver" data-abrir="{% if resolver_form.is_bound %}1{% else %}0{% endif %}" open>
+    <h2 id="titulo-resolver">Resolver ocorrência</h2>
+    <p>Confirme a solução para finalizar a ocorrência e liberar a avaliação pelo cidadão, quando aplicável.</p>
+    <form method="post" enctype="multipart/form-data" class="stack-form sinus-form">
+      {% csrf_token %}{{ resolver_form.as_p }}
+      <div class="sinus-action-row"><button class="btn btn-primary" name="acao" value="resolver">Confirmar resolução</button><a class="btn btn-outline" href="#acoes-ocorrencia" data-dialog-close="resolver">Cancelar</a></div>
+    </form>
+    </dialog>
+  </article>
+  {% endif %}
+  {% if pode_reabrir or reabrir_form.is_bound %}
+  <article class="panel-card sinus-decision" id="reabrir">
+    <dialog class="sinus-dialog" id="dialog-reabrir" aria-labelledby="titulo-reabrir" data-abrir="{% if reabrir_form.is_bound %}1{% else %}0{% endif %}" open>
+      <h2 id="titulo-reabrir">Reabrir ocorrência</h2>
+      <p>O status retornará para Em Atendimento. O histórico e uma eventual avaliação anterior serão preservados.</p>
+      <form method="post" enctype="multipart/form-data" class="stack-form sinus-form">
+        {% csrf_token %}{{ reabrir_form.as_p }}
+        <div class="sinus-action-row"><button class="btn btn-primary" name="acao" value="reabrir">Confirmar reabertura</button><a class="btn btn-outline" href="#acoes-ocorrencia" data-dialog-close="reabrir">Cancelar</a></div>
+      </form>
+    </dialog>
+  </article>
+  {% endif %}
+  <article class="panel-card">
+    <h2>Atendimentos registrados</h2>
+    <div class="sinus-history">
+    {% for item in atendimentos %}
+      <div class="sinus-history-item"><p><strong>{{ item.descricao }}</strong> · {{ item.responsavel.name }} · {{ item.criado_em|date:"d/m/Y H:i" }}</p>
+      {% if item.observacao %}<p>{{ item.observacao|linebreaksbr }}</p>{% endif %}
+      {% if item.nome_foto %}<p><a href="{% url 'frontend:evidencia_atendimento' item.pk %}">Baixar evidência fotográfica</a></p>{% endif %}
+      </div>
+    {% empty %}<p>Nenhum atendimento registrado.</p>{% endfor %}
+    </div>
+  </article>
+  <article class="panel-card">
+    <h2>Histórico de status</h2>
+    <ul class="sinus-history">
+      {% for evento in historico %}
+        <li class="sinus-history-item">{{ evento.alterado_em|date:"d/m/Y H:i" }} ·
+          {% if evento.status_anterior %}{{ evento.get_status_anterior_display }} → {% endif %}
+          {{ evento.get_status_novo_display }} · {{ evento.responsavel.name|default:"Sistema" }}
+          {% if evento.observacao %}· {{ evento.observacao }}{% endif %}
+        </li>
+      {% empty %}<li>Nenhuma alteração registrada.</li>{% endfor %}
+    </ul>
+    {% if oc.protocolo and not oc.anonima %}<a href="{% url 'frontend:protocolo_detalhe' oc.protocolo %}">Movimentações do protocolo</a>{% endif %}
+  </article>
+  <article class="panel-card" id="transferencias">
+    <h2>Transferências</h2>
+    {% for pedido in transferencias %}
+      <div class="sinus-history-item"><p><strong>{{ pedido.origem }} → {{ pedido.destino }} · {{ pedido.get_situacao_display }}</strong></p>
+      <p>{{ pedido.justificativa|linebreaksbr }}</p>
+      <p>Solicitada por {{ pedido.solicitante.name }} em {{ pedido.solicitado_em|date:"d/m/Y H:i" }}.
+        {% if pedido.decisor %}Decidida por {{ pedido.decisor.name }} em {{ pedido.decidido_em|date:"d/m/Y H:i" }}.{% endif %}
+      </p>
+      </div>
+    {% empty %}<p>Nenhuma transferência solicitada.</p>{% endfor %}
+    {% if oc.status == 'RE' %}
+      <p>Reabra a ocorrência para solicitar uma nova transferência.</p>
+      {% if transferencia.is_bound %}{{ transferencia.non_field_errors }}{% endif %}
+    {% elif pode_solicitar or transferencia.is_bound %}
+      <form method="post" class="stack-form sinus-form">
+        {% csrf_token %}
+        {{ transferencia.as_p }}
+        <button class="btn btn-primary" name="acao" value="transferencia">Solicitar transferência</button>
+      </form>
+    {% else %}<p>Uma transferência já está pendente ou a ocorrência ainda não possui secretaria de origem.</p>
+    {% endif %}
+  </article>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'frontend/js/gestao_interface.js' %}?v=2"></script>
+{% endblock %}

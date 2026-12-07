@@ -1,4 +1,5 @@
 import os
+import warnings
 
 from django.core.exceptions import ValidationError
 from PIL import Image, UnidentifiedImageError
@@ -12,12 +13,20 @@ TIPOS_MIME_IMAGEM_PERMITIDOS = {
     'image/gif',
 }
 MAX_FOTOS_POR_OCORRENCIA = 5
+MAX_BYTES_POR_FOTO = 10 * 1024 * 1024
+FORMATOS_POR_EXTENSAO = {
+    '.jpg': 'JPEG', '.jpeg': 'JPEG', '.jfif': 'JPEG',
+    '.png': 'PNG', '.webp': 'WEBP', '.gif': 'GIF',
+}
 
 
 def validate_image_file(arquivo):
     """Valida se o upload é realmente uma imagem permitida."""
     if not arquivo:
         return arquivo
+
+    if arquivo.size > MAX_BYTES_POR_FOTO:
+        raise ValidationError('Cada foto deve ter até 10 MB.')
 
     nome = getattr(arquivo, 'name', '') or ''
     extensao = os.path.splitext(nome)[1].lower()
@@ -38,9 +47,18 @@ def validate_image_file(arquivo):
         posicao_atual = None
 
     try:
-        imagem = Image.open(arquivo)
-        imagem.verify()
-    except (UnidentifiedImageError, OSError, ValueError):
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', Image.DecompressionBombWarning)
+            arquivo.seek(0)
+            with Image.open(arquivo) as imagem:
+                if imagem.format != FORMATOS_POR_EXTENSAO[extensao]:
+                    raise ValueError('Formato incompatível com a extensão.')
+                imagem.verify()
+            arquivo.seek(0)
+            with Image.open(arquivo) as imagem:
+                imagem.load()
+    except (UnidentifiedImageError, OSError, ValueError,
+            Image.DecompressionBombError, Image.DecompressionBombWarning):
         raise ValidationError(
             'Arquivo inválido. Envie uma foto válida nos formatos JPG, JPEG, PNG, WEBP, GIF ou JFIF.'
         )
